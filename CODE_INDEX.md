@@ -122,7 +122,7 @@ scripts of e01–e18 that name a figure or table use the numbering of the earlie
 | Item | Script | Source stage and result file |
 |---|---|---|
 | Fig. 1 | `figures/fig1.py` | e22 `w04_tissue.csv`; track counts from e02 `inputs/z01_lineages.txt` |
-| Fig. 2 | `figures/fig2.py` | e22 `w04_map72.csv`, `w04_types.csv`; e21 `v02_gwas106.csv` |
+| Fig. 2 | `figures/fig2.py` | e22 `w04_map72.csv`, `w04_types.csv`; e21 `v02_gwas106.csv`; names of the trait categories in `figures/panel_names.json` |
 | Fig. 3 | `figures/fig3.py` | e22 `w04_layers.csv`, `w04_controls.csv`, `w04_summary.txt` |
 | Fig. 4 | `figures/fig4.py` | e22 `w05_pairs.csv`, `w08_pairs.csv`, `w10_means.csv`, `w10_contrasts.csv` |
 | Fig. 5 | `figures/fig5.py` | e22 `w04_map72.csv`, `w04_measured.csv`, `w04_activity.csv`, `w06_actbin.csv`; e18 `s03_values.csv` |
