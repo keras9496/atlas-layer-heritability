@@ -1,0 +1,22 @@
+key	trait	source	build	type	n_or_cases	controls	expected_groups	url
+X01	ALT	MVP	GRCh38	quant	406803		liver	https://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST90475001-GCST90476000/GCST90475112/GCST90475112.tsv.gz
+X02	Triglycerides	MVP	GRCh38	quant	391626		liver,adipose	https://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST90476001-GCST90477000/GCST90476435/GCST90476435.tsv.gz
+X03	Albumin	MVP	GRCh38	quant	372962		liver	https://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST90475001-GCST90476000/GCST90475103/GCST90475103.tsv.gz
+X04	Fasting glucose	MAGIC	GRCh37	quant	200622		liver	https://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST90002001-GCST90003000/GCST90002232/GCST90002232_buildGRCh37.tsv.gz
+X05	Fasting insulin	MAGIC	GRCh37	quant	151013		adipose,skeletal_muscle,liver	https://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST90002001-GCST90003000/GCST90002238/GCST90002238_buildGRCh37.tsv.gz
+X06	Intervertebral disc disorders	MVP	GRCh38	binary	76841	331725	stromal	https://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST90476001-GCST90477000/GCST90476237/GCST90476237.tsv.gz
+X07	Peripheral enthesopathies	MVP	GRCh38	binary	105189	286270	stromal	https://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST90478001-GCST90479000/GCST90478932/GCST90478932.tsv.gz
+X08	Myopia	MVP	GRCh38	binary	65574	333242	stromal,CNS_tissue	https://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST90475001-GCST90476000/GCST90475880/GCST90475880.tsv.gz
+X09	Heart rate	MVP	GRCh38	quant	425748		cardiovascular	https://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST90476001-GCST90477000/GCST90476338/GCST90476338.tsv.gz
+X10	Peripheral vascular disease	MVP	GRCh38	binary	42552	383626	cardiovascular,stromal	https://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST90475001-GCST90476000/GCST90475996/GCST90475996.tsv.gz
+X11	Colorectal cancer	CRC	GRCh37	binary	73673	86854	GI,epithelial_barrier	https://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST90255001-GCST90256000/GCST90255676/GCST90255676_buildGRCh37.tsv
+X12	Benign neoplasm of colon	MVP	GRCh38	binary	125095	270155	GI,epithelial_barrier	https://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST90475001-GCST90476000/GCST90475617/GCST90475617.tsv.gz
+X13	Bicarbonate	MVP	GRCh38	quant	412513		epithelial_barrier	https://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST90475001-GCST90476000/GCST90475148/GCST90475148.tsv.gz
+X14	Cataract	MVP	GRCh38	binary	230624	175050	epithelial_barrier	https://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST90475001-GCST90476000/GCST90475877/GCST90475877.tsv.gz
+X15	Kidney stone	MVP	GRCh38	binary	33224	401930	epithelial_barrier	https://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST90476001-GCST90477000/GCST90476145/GCST90476145.tsv.gz
+X16	OCD	PGC	GRCh37	binary	22717	988884	CNS_tissue	https://ndownloader.figshare.com/files/58046749
+X17	Tinnitus	MVP	GRCh38	binary	77601	310953	CNS_tissue	https://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST90477001-GCST90478000/GCST90477831/GCST90477831.tsv.gz
+X18	Sensorineural hearing loss	MVP	GRCh38	binary	191819	210098	epithelial_barrier,CNS_tissue	https://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST90475001-GCST90476000/GCST90475911/GCST90475911.tsv.gz
+X19	Lymphocyte count	MVP	GRCh38	quant	253317		lymphoid	https://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST90475001-GCST90476000/GCST90475426/GCST90475426.tsv.gz
+X20	Platelet count	MVP	GRCh38	quant	407021		myeloid	https://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST90476001-GCST90477000/GCST90476299/GCST90476299.tsv.gz
+X21	Systemic sclerosis	SSc	GRCh37	binary	9095	17584	lymphoid,stromal	https://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST009001-GCST010000/GCST009131/Lopez-Isac_prePMID_META_GWAS_SSc.meta.txt

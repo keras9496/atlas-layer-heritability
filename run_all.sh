@@ -12,6 +12,7 @@
 # same purpose). Logs: $AGA_DATA/_logs/<name>.log. A runner that is killed leaves the lock file of its step behind: delete
 # $AGA_DATA/_status/*.lock before starting again.
 # The Atlas query scripts (x02, z01, z02, l01) are not in this repository; their outputs are inputs (data_layout.md).
+# Stages e23-e28 are not steps of this script: each has its own runner (run_e23.sh ... run_e28.sh), run after this one.
 set -u
 cd "$(dirname "$0")"
 export PYTHONIOENCODING=utf-8

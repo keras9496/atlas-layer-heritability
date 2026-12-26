@@ -13,8 +13,9 @@ draw the figures. Result files and figures are written by the pipeline and are n
 
 | Path | What it is |
 |---|---|
-| `experiments/e01_…` to `e22_…` | One folder per analysis stage: `scripts/`, an empty `results/` folder into which the scripts write, and, in three stages, `inputs/` (small tables that are inputs rather than downloads: locus lists, track–lineage tables) |
-| `run_all.sh` | Runs every step in order with dependencies, done-markers and logs; resumable; several copies can share the work |
+| `experiments/e01_…` to `e28_…` | One folder per analysis stage: `scripts/`, an empty `results/` folder into which the scripts write, and, in three stages, `inputs/` (small tables that are inputs rather than downloads: locus lists, track–lineage tables). The folders of e23–e28 also hold a short `NOTE.md`, and e27 the table of its external GWAS (`external_gwas.tsv`) |
+| `run_all.sh` | Runs every step of e01–e22 and the figure step in order with dependencies, done-markers and logs; resumable; several copies can share the work |
+| `run_e23.sh` … `run_e28.sh` | One runner per stage for e23–e28, which are not steps of `run_all.sh` |
 | `config.py` | The single place where the data root is set (`AGA_DATA`) |
 | `data_layout.md` | What must be downloaded, where it goes, and what the pipeline writes |
 | `CODE_INDEX.md` | What each script does, which scripts stand behind each analysis, and which result files each figure and table is made from |
@@ -25,8 +26,10 @@ draw the figures. Result files and figures are written by the pipeline and are n
 
 Stages e01–e18 build the annotations and LD scores and analyse 11 traits and three further traits with the GWAS first
 used. Stages e19–e22 add the later GWAS of six traits to a benchmark of 14 traits (the later GWAS where there are two)
-and analyse the panel of 106 GWAS; they reuse the annotations, LD scores and run files of the earlier stages. The scripts
-and file names call the tissue groups lineages.
+and analyse the panel of 106 GWAS; they reuse the annotations, LD scores and run files of the earlier stages. Stages
+e23–e28 fit further models to the GWAS of the panel and to the 14 traits (e23–e26, e28) and to external GWAS (e27) and
+read the annotations, fits and result tables of the earlier stages; `CODE_INDEX.md` and the `NOTE.md` of each of these
+stages say what it computes. The scripts and file names call the tissue groups lineages.
 
 ## System requirements
 
@@ -63,6 +66,7 @@ in short:
 | 1000 Genomes high-coverage GRCh38 genotypes | plink2 resources |
 | GWAS summary statistics of the 14 traits (earlier and later GWAS) | GWAS Catalog, Price lab processed GWAS, consortium downloads (`n00_download.sh`, `r00_download.sh`); listed in `data_layout.md` |
 | Panel of 106 GWAS in LDSC format | [Zenodo 10515792](https://doi.org/10.5281/zenodo.10515792), `sumstats_indep107.tgz` |
+| Summary statistics of the external GWAS (e27) | sources and URLs in `experiments/e27_external_replication/external_gwas.tsv` (`b00_download.sh`) |
 | FANTOM5 CAGE, ENCODE DNase and H3K27ac peaks | downloaded by `e04/scripts/w01_measured_sources.py` |
 | FunGen-xQTL fine-mapped eQTLs | NIAGADS NG00184 (`s00_download.sh`) |
 | GENCODE v46 | GENCODE |
@@ -85,6 +89,13 @@ output exists. A runner that is killed leaves the lock file of its step behind; 
 starting again. A second copy of `run_all.sh` started in another terminal takes the steps the first has not claimed: the
 single-layer-map fits of `e03` take about two days and can run beside the rest, and the fits of e20–e22 are split into 5
 to 12 pieces each so that as many copies can run them side by side.
+
+Stages e23–e28 are run after `run_all.sh` has finished, in the order of their numbers, each with its own runner, for
+example `bash run_e23.sh`; the header of each runner lists its steps and options. These runners take `AGA_DATA` and
+`AGA_DATA_POSIX` in the same way and split their fits into pieces that run side by side; they do not write done-markers,
+and their fitting steps skip fits whose output exists. Three steps are not started by a runner: `y06_posthoc.py` of e24,
+whose table e25 reads, and the download and the processing and QC of the external GWAS of e27 (`b00_download.sh`,
+`b01_munge_qc.py`); the `NOTE.md` of these stages say where they belong.
 
 **Run time.** On the workstation described above the steps of e01–e18 took about 118 hours of computation and those of
 e19–e22 about 88 hours summed over the pieces (about ten hours with ten copies of the runner). On that workstation LDSC
