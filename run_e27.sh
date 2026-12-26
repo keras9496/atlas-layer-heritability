@@ -6,6 +6,7 @@
 #   bash run_e27.sh fix <document>     # records the SHA-256 and time of the document that states R1-R3 and their criteria; refuses if any external fit other than baseline exists
 #   bash run_e27.sh fit                # fit1 -> select -> fit2 (K pieces side by side; safe to start again)
 #   bash run_e27.sh test               # values and R1-R3
+#   bash run_e27.sh loo                # the pooled statistics of R1 and R3a with one GWAS left out at a time (no new fit)
 #   K=10 bash run_e27.sh fit           # number of pieces (default 14)
 #
 # Data root: AGA_DATA (config.py). Fits are written to $AGA_DATA/exp4b/runs, logs of the pieces to $AGA_DATA/exp4b/logs.
@@ -27,5 +28,6 @@ case "$WHAT" in
          $P b02_fit_test.py select || exit 1
          pieces b02_fit2 "$K" b02_fit_test.py fit2 || { echo "a piece of fit2 failed: see $LG"; exit 1; } ;;
   test)  $P b02_fit_test.py test || exit 1 ;;
-  *)     echo "usage: bash run_e27.sh check | fix <document> | fit | test"; exit 2 ;;
+  loo)   $P b03_leave_one_out.py || exit 1 ;;
+  *)     echo "usage: bash run_e27.sh check | fix <document> | fit | test | loo"; exit 2 ;;
 esac

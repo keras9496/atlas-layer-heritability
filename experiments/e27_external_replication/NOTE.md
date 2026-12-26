@@ -21,8 +21,8 @@ Inputs: `external_gwas.tsv` (21 candidate GWAS with source, genome build, sample
 of one source that meet the criteria of the QC table are used), the tissue-group annotations of e02, the effect annotations of e03,
 the activity annotations of e16, e22 and e25, the class annotations and cross-products of e26, the aligned blocks of e09, and the
 panel fits and tables of e20, e24 and e26 that the check reproduces. Data folder: `$AGA_DATA/exp4b`. The download, the processing
-and the QC are run by hand (`b00_download.sh`, `b01_munge_qc.py`); then `bash run_e27.sh check`, `fix <document>`, `fit` and `test`
-from the repository root (the stage is not listed in `run_all.sh`).
+and the QC are run by hand (`b00_download.sh`, `b01_munge_qc.py`); then `bash run_e27.sh check`, `fix <document>`, `fit`, `test`
+and `loo` from the repository root (the stage is not listed in `run_all.sh`).
 
 | Script | What it does |
 |---|---|
@@ -32,3 +32,4 @@ from the repository root (the stage is not listed in `run_all.sh`).
 | `b01_rg_run.py` | Helper of `b01_munge_qc.py rg`: runs the `--rg` mode of ldsc |
 | `b01_spec_extra.py` | Column mappings of three files with other formats; read by `b01_munge_qc.py` |
 | `b02_fit_test.py` | `check` (reproduces five existing fits of one panel GWAS and the values of e20 and e26 with the code of this stage), `fix`, `fit1` (`M1_<g>` and `SPb_<g>` for 192 pairs), `select` (enriched pairs), `fit2` (`T3all_<g>`, `EAb_<g>`, `HL10_<g>` for the enriched pairs), `test` (values and R1–R3) |
+| `b03_leave_one_out.py` | The pooled statistics of R3a (15 GWAS) and of the two DNase quantities of R1 (all enriched pairs) with one GWAS left out at a time, from the values that `test` stores; no new fit, and not part of the criteria |

@@ -5,7 +5,7 @@ in another copy (the reproduction; for example one made with tools/make_run_copy
 
 For every file under experiments/*/results/ in this copy (the reference, called the manuscript's copy below), the trait table that e20
 writes next to its results folder, and the figure files under figures/out/ (PNG files, the values drawn and the table
-of Fig. 5b; when the other folder is a run copy), the same file is looked up in the other folder. CSV files are compared column by column: numeric columns within a relative tolerance
+that fig3.py writes; when the other folder is a run copy), the same file is looked up in the other folder. CSV files are compared column by column: numeric columns within a relative tolerance
 (and an absolute tolerance of 1e-9 near zero), other columns exactly, after sorting rows by the common columns.
 JSON files are compared entry by entry: the same structure, keys and strings, numbers within the same tolerances.
 Text files (.txt, .md) are compared line by line after masking what legitimately differs between two runs
@@ -130,7 +130,7 @@ for f in sorted(REF.rglob("*")):
 for g in sorted(OTHER.rglob("*")):
     k = g.relative_to(OTHER).as_posix()
     if g.is_file() and g.name != ".gitkeep" and "results" in g.relative_to(OTHER).parts and k not in used and not (REF/k).exists(): rows.append((k, "only in reproduction", ""))
-if OTHER_ROOT is not None and (REPO/"figures"/"out").exists():       # figures: PNG files byte by byte, the values drawn in them and the table of Fig. 5b as text or CSV
+if OTHER_ROOT is not None and (REPO/"figures"/"out").exists():       # figures: PNG files byte by byte, the values drawn in them and the table that fig3.py writes as text or CSV
     for f in sorted((REPO/"figures"/"out").iterdir()):
         if not f.is_file() or f.suffix == ".pdf" or f.name == ".gitkeep": continue
         key = "figures/out/" + f.name; g = OTHER_ROOT/"figures"/"out"/f.name

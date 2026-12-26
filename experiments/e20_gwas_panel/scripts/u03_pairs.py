@@ -1,6 +1,5 @@
 """실험 3u u03: 같은 형질의 독립 GWAS 두 개 사이의 CAGE–DNase 균형 차이. 새 적합 없음. u02가 끝난 뒤 돌린다.
- 원고에서의 자리: Results "Skeletal, connective-tissue and other traits enriched in the stromal group share a shift toward chromatin accessibility"
- (쌍 하나의 균형이 얼마나 부정확한지를 적은 문장), Supplementary Methods "Enriched pairs of the panel and the mixed model", Supplementary Table S16의 마지막 두 줄.
+ 원고에서의 자리: Supplementary Methods "Enriched pairs of the panel and the mixed model", Supplementary Table S18의 마지막 두 줄.
  형질 표(traits_exp3u.csv)의 pair 열이 같은 형질의 독립 GWAS를 묶는다. GWAS마다 τ*가 가장 큰 조직 묶음(u02의 top_lineage; 단측 P < 0.05/12일 때만)에서
  전체 트랙 세 층위 결합 모형(u01 fit의 T3all)을 읽고, 두 GWAS가 모두 조건을 채운 쌍의 차이를 낸다. 조건 미달 = 그 묶음의 단측 P ≥ 0.05/12이거나 균형이 정의되지 않음.
  두 GWAS의 묶음이 다른 쌍은 차이를 적되 표시해 둔다(same_lineage = False). 원고가 인용하는 것은 두 GWAS의 묶음이 같은 쌍이다.

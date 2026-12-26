@@ -5,21 +5,22 @@ Analysis code.
 AlphaGenome Atlas allelic-effect predictions for 5.83 million common SNPs are grouped into 12 tissue groups and six
 regulatory layers (CAGE, DNase, H3K27ac, H3K4me1, H3K4me3, RNA-seq), turned into annotations (the top 5% of SNPs by
 predicted effect) and used to partition the heritability of complex traits with stratified LD score regression (S-LDSC)
-conditional on baselineLD v2.2. The analyses cover 14 traits, six of them with an earlier and a later GWAS, and a public
-panel of 106 GWAS. The repository holds the analysis scripts, in the order in which they are run, and the scripts that
-draw the figures. Result files and figures are written by the pipeline and are not tracked in this repository.
+conditional on baselineLD v2.2. The analyses cover 14 traits, six of them with an earlier and a later GWAS, a public
+panel of 106 GWAS and 16 external GWAS. The repository holds the analysis scripts, in the order in which they are run,
+and the scripts that draw the figures. Result files and figures are written by the pipeline and are not tracked in this
+repository.
 
 ## Contents
 
 | Path | What it is |
 |---|---|
 | `experiments/e01_…` to `e28_…` | One folder per analysis stage: `scripts/`, an empty `results/` folder into which the scripts write, and, in three stages, `inputs/` (small tables that are inputs rather than downloads: locus lists, track–lineage tables). The folders of e23–e28 also hold a short `NOTE.md`, and e27 the table of its external GWAS (`external_gwas.tsv`) |
-| `run_all.sh` | Runs every step of e01–e22 and the figure step in order with dependencies, done-markers and logs; resumable; several copies can share the work |
+| `run_all.sh` | Runs every step of e01–e22 and the figure step (the figures that read the results of these stages) in order with dependencies, done-markers and logs; resumable; several copies can share the work |
 | `run_e23.sh` … `run_e28.sh` | One runner per stage for e23–e28, which are not steps of `run_all.sh` |
 | `config.py` | The single place where the data root is set (`AGA_DATA`) |
 | `data_layout.md` | What must be downloaded, where it goes, and what the pipeline writes |
 | `CODE_INDEX.md` | What each script does, which scripts stand behind each analysis, and which result files each figure and table is made from |
-| `figures/` | The figure scripts (`fig1.py` … `fig5.py`, `figS1.py` … `figS5.py`, run together by `make_figures.py`), which read only the result files and write to `figures/out/` |
+| `figures/` | The figure scripts (`fig1.py` … `fig6.py`, `figS1.py` … `figS6.py`, run together by `make_figures.py`) and the modules they share (`common.py`, `taumap.py`, `panels.py`); they read only the result files and write to `figures/out/` |
 | `tools/` | `ldsc-python3_local_patch.diff` (local changes to LDSC), `make_run_copy.py` (makes a second copy of the code to run in) |
 | `verify/compare_results.py` | Compares the result files of two runs |
 | `requirements.txt` | Package versions |
@@ -95,7 +96,9 @@ example `bash run_e23.sh`; the header of each runner lists its steps and options
 `AGA_DATA_POSIX` in the same way and split their fits into pieces that run side by side; they do not write done-markers,
 and their fitting steps skip fits whose output exists. Three steps are not started by a runner: `y06_posthoc.py` of e24,
 whose table e25 reads, and the download and the processing and QC of the external GWAS of e27 (`b00_download.sh`,
-`b01_munge_qc.py`); the `NOTE.md` of these stages say where they belong.
+`b01_munge_qc.py`); the `NOTE.md` of these stages say where they belong. The figure step of `run_all.sh` draws the figures
+that read the results of e01–e22 only (Figs. 1 and 2 and the Supplementary Figures); Figs. 3–6 also read the results of
+e23–e27 and are drawn after these stages with `python figures/make_figures.py later`.
 
 **Run time.** On the workstation described above the steps of e01–e18 took about 118 hours of computation and those of
 e19–e22 about 88 hours summed over the pieces (about ten hours with ten copies of the runner). On that workstation LDSC

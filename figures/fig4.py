@@ -1,211 +1,143 @@
 # -*- coding: utf-8 -*-
-"""Figure 4 — 106개 GWAS의 농축된 GWAS–조직 묶음 쌍의 CAGE–DNase 균형.
- 균형 = atan2(DNase τ*, CAGE τ*) (도): 0° = CAGE만(전사 시작), 90° = DNase만(접근성), 45° = 같음.
- a 균형이 정의되는 쌍 285개(전체 트랙 주석). 줄 = 조직 묶음 주석 12개(위에서 아래로 b의 가중 모형 평균이 커지는 순서), 가로 = 균형, 점 하나 = 쌍 하나, 점 크기 = 균형의 s.e. 세 단계.
-   한 줄 안의 세로 어긋남은 점이 겹치지 않게 놓은 것일 뿐 값이 아니다.
- b 같은 12줄: 가중 모형의 평균(원) ± 95% CI(선; jackknife s.e.), 쌍들의 중앙값(짧은 세로선), 오른쪽에 쌍 수. (w10_means.csv, set = twelve)
- c 맞춘 주석이 있는 다섯 주석: 전체 트랙, 층위당 세 단위, 세포형 일치 주석에서의 가중 모형 평균 ± 95% CI. (set = five; all, res, mat)
- d 같은 다섯 주석: TSS에서 1 kb 밖(원위)과 안(근위)의 SNP. (set = five; dist, prox)
- 자료: e22_benchmark14/results/w05_pairs.csv, w08_pairs.csv, w10_means.csv, w10_contrasts.csv. 기존 결과 파일만 읽는다. 새 통계 없음.
+"""Figure 4 — 예측 활성을 모형에 넣었을 때의 CAGE 효과 주석과 DNase 효과 주석 (14형질과 106개 GWAS의 패널).
+ a 14형질(예상 조직 묶음): 가로 = 효과 주석만 넣은 τ*(T3all의 ν), 세로 = 활성 네 구간을 함께 넣은 τ*(EAb의 μ), 세로 구간 = 95% CI. 실선 = y = x와 y = 0.
+   마름모 = 14형질의 역분산 가중 평균.
+ b 패널의 농축된 쌍(열두 묶음 모형): 묶음별 활성 구간을 넣은 τ* — CAGE(EAb), DNase(EAb), DNase(활성 일곱 구간 EAbL). 맨 아래 = 11개 묶음을 합친 값.
+ c 같은 줄 순서: 활성 상위 10% 안에서 활성을 맞춘 두 절반의 차이 Δτ*(HL10의 δ) — CAGE, DNase.
+ d 활성 상위 10% 안 DNase 효과가 큰 절반(H10)과 작은 절반(Lo10)의 유전체 성질: 12개 묶음의 중앙값(점)과 사분위 범위(선).
+   줄 순서: DHS, 전사인자 결합 자리, TSS 2 kb 안, 보존 요소, 인핸서.
+ b와 c는 한 모형(열두 묶음 모형)의 값이다: b = a05_axis5.csv, c = z05_supplementary.csv(set == "twelve"). 두 파일의 μ가 같은지 확인한다.
+ 자료: e26_tissue_specificity/results/a05_axis3_bench.csv, a05_axis5.csv, a01_annot_props.csv; e25_layer_generality/results/z05_supplementary.csv.
+ 결과 파일만 읽는다. 새 적합 없음(a의 가중 평균과 d의 중앙값·사분위수만 여기서 낸다).
 실행: python figures/fig4.py      (저장소 뿌리에서; 모두 한 번에는 python figures/make_figures.py)
 출력: figures/out/fig4.png, fig4.pdf, numbers_fig4.json
 """
-import sys, json, math
+import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent))      # -I 로 실행하면 스크립트 폴더가 sys.path에 없다
-import numpy as np, pandas as pd
-import matplotlib
-import matplotlib.pyplot as plt
-from common import R as RESROOT, COL, LN, INK, MUTED, GRID
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from panels import *
 
-plt.rcParams.update({"font.family": "Arial", "font.size": 7, "text.color": INK,
-                     "mathtext.fontset": "custom", "mathtext.rm": "Arial", "mathtext.it": "Arial:italic", "mathtext.bf": "Arial:bold",
-                     "pdf.fonttype": 42, "axes.unicode_minus": True})
-from matplotlib import _mathtext as _mt
-def _xheight_from_glyph(self, fontname, fontsize, dpi):
-    return self.get_metrics(fontname, matplotlib.rcParams["mathtext.default"], "x", fontsize, dpi).iceberg
-_mt.TruetypeFonts.get_xheight = _xheight_from_glyph
-FS_NOTE, FS_LET, Z = 6.5, 9, 1.96
-PT = 1 / 72
-BAL = "CAGE–DNase balance"                                   # 그림 안에서 균형을 부르는 말(정의는 그림 설명에)
-NEUTRAL, BAND = "#555555", "#f3f3f1"
+BN = pd.read_csv(E26 / "a05_axis3_bench.csv"); AX = pd.read_csv(E26 / "a05_axis5.csv"); ZS = pd.read_csv(E25 / "z05_supplementary.csv"); PR = pd.read_csv(E26 / "a01_annot_props.csv")
+ZT = ZS[ZS.set == "twelve"]
+LAYS = ["CAGE", "DNASE"]; LAB = {"CAGE": "CAGE", "DNASE": "DNase"}
 
 # ------------------------------------------------------------------ 자료
-RES = RESROOT / "e22_benchmark14" / "results"
-OUT = Path(__file__).resolve().parent / "out"; OUT.mkdir(parents=True, exist_ok=True)
-USED = {}
-def src(name): p = RES / name; assert p.exists(), p; USED[name] = "e22_benchmark14/results/" + name; return p
-PR = pd.read_csv(src("w05_pairs.csv")); PD_ = pd.read_csv(src("w08_pairs.csv")); MEANS = pd.read_csv(src("w10_means.csv")); CON = pd.read_csv(src("w10_contrasts.csv"))
-assert len(PR) == 288 and PR.id.nunique() == 77 and len(PD_) == 117
-A = PR[PR.all_valid.astype(str).str.lower() == "true"].copy(); assert len(A) == 285
-M12 = MEANS[MEANS.set == "twelve"].set_index("group"); assert len(M12) == 12 and set(M12.index) == set(LN)
-M5 = MEANS[MEANS.set == "five"].set_index(["construction", "group"])
-FIVE = ["CNS_tissue", "liver", "lymphoid", "myeloid", "stromal"]
-ORDER = list(M12.model_mean.sort_values().index)                                       # 줄 순서: 가중 모형 평균이 작은 것(전사 시작 쪽)부터
-ROWS5 = [g for g in ORDER if g in FIVE]                                                # c, d의 줄 순서도 같은 순서
-for g in ORDER:                                                                        # w10의 쌍 수와 중앙값이 쌍 표와 같은지
-    v = A[A.group == g].all_phiD; assert len(v) == M12.n_pairs[g] and abs(v.median() - M12["median"][g]) < 1e-9, g
-for lab, col, df in (("all", "all", PR), ("res", "res", PR), ("mat", "mat", PR), ("dist", "dist", PD_), ("prox", "prox", PD_)):
-    for g in FIVE:
-        v = df[(df.group == g) & (df[col + "_valid"].astype(str).str.lower() == "true")][col + "_phiD"]; assert len(v) == M5.n_pairs[(lab, g)] and abs(v.median() - M5["median"][(lab, g)]) < 1e-9, (lab, g)
-SE_CUT = (10.0, 20.0); DIAM = (3.9, 3.1, 2.3)                                          # 점 크기 단계: s.e. < 10°, 10–20°, > 20° (지름 pt)
-def sclass(se): return 0 if se < SE_CUT[0] else (1 if se <= SE_CUT[1] else 2)
-A["cls"] = A.all_phiD_se.map(sclass)
+A = {l: BN[BN.layer == l].set_index("trait").loc[B14] for l in LAYS}
+def ivw(x, se): w = 1 / se ** 2; return float((w * x).sum() / w.sum())
+IV = {l: dict(nu=ivw(A[l].nu, A[l].nu_se), mu=ivw(A[l].mu, A[l].mu_se)) for l in LAYS}
+assert [round(IV[l][k], 2) for l in LAYS for k in ("nu", "mu")] == [1.18, 0.12, 0.54, 0.49], IV
+def ax5(l, g, s): r = one(AX, layer=l, group=g, stat=s); return dict(est=float(r.estimate), se=float(r.se), lo=float(r.ci_lo), hi=float(r.ci_hi), n=(None if pd.isna(r.n) else int(r.n)))
+def zt(l, g, s): r = one(ZT, layer=l, group=g, stat=s); return dict(est=float(r.estimate), se=float(r.se), lo=float(r.ci_lo), hi=float(r.ci_hi))
+B = {g: {"CAGE": ax5("CAGE", g, "mu"), "DNASE": ax5("DNASE", g, "mu"), "DNASE_L": ax5("DNASE", g, "mu_L")} for g in LIN12}
+B["pooled"] = {"CAGE": ax5("CAGE", "pooled", "M"), "DNASE": ax5("DNASE", "pooled", "M"), "DNASE_L": ax5("DNASE", "pooled", "M_L")}
+C = {g: {l: zt(l, g, "delta") for l in LAYS} for g in LIN12}
+C["pooled"] = {l: zt(l, None, "Delta") for l in LAYS}
+for g in LIN12:                                                                                           # b와 c가 같은 모형인지: 두 파일의 μ가 같다
+    for l in LAYS: assert abs(B[g][l]["est"] - zt(l, g, "mu")["est"]) < 1e-6, (g, l)
+for l in LAYS: assert abs(B["pooled"][l]["est"] - zt(l, None, "M")["est"]) < 1e-6
+NP = {g: B[g]["DNASE"]["n"] for g in LIN12}; assert sum(NP[g] for g in G11) == 246 and NP["neural_cells"] == 7
+NPMIN, NPMAX = min(NP[g] for g in G11), max(NP[g] for g in G11); assert (NPMIN, NPMAX) == (14, 31)
+assert [round(C["pooled"][l]["est"], 2) for l in LAYS] == [-0.01, 0.68] and [round(B["pooled"][k]["est"], 2) for k in ("CAGE", "DNASE", "DNASE_L")] == [0.10, 0.51, 0.52]
+PROPS = [("DHS_Trynka", "Measured DHS"), ("TFBS_ENCODE", "TF binding site"), ("tss_within_2kb", "Within 2 kb of a TSS"), ("Conserved_LindbladToh", "Conserved element"), ("Enhancer_Hoffman", "Enhancer")]
+D = {}
+for col, lab in PROPS:
+    D[col] = {}
+    for s in ("H10", "Lo10"):
+        v = 100 * PR[PR.set == s].set_index("group").loc[LIN12, col].to_numpy(); assert len(v) == 12
+        D[col][s] = dict(median=float(np.median(v)), q1=float(np.percentile(v, 25)), q3=float(np.percentile(v, 75)), min=float(v.min()), max=float(v.max()))
+assert [round(D[c][s]["median"], 1) for c in ("tss_within_2kb", "Conserved_LindbladToh", "TFBS_ENCODE") for s in ("H10", "Lo10")] == [21.6, 34.2, 7.5, 5.5, 58.4, 51.1]
 
-# ------------------------------------------------------------------ 그림 틀 (인치)
-W = 7.2
-LABW = 1.26                                                                             # 주석 이름 칸의 오른쪽 끝
-AX0, AX1 = LABW + .10, 4.62                                                             # a
-BX0, BX1 = 4.90, 6.80; XN = 7.08                                                        # b, 쌍 수의 오른쪽 끝
-CX0, CX1 = LABW + .10, 4.02                                                             # c
-DX0, DX1 = 4.30, 6.96                                                                   # d
-XA = (-50.0, 125.0); XB = (-25.0, 97.0)                                                 # 가로 범위: a(쌍), b·c·d(평균; 셋이 같다)
-PITCH_C = .30
-SCALE = (AX1 - AX0) * 72 / (XA[1] - XA[0])                                              # a: pt per degree
-def swarm_row(items, hb):
-    """한 줄 안에서 점이 겹치지 않는 가장 작은 세로 어긋남(0, ±0.5, ±1, … pt). items = [(x pt, 지름 pt)] — 놓는 순서대로(s.e.가 작은 점부터 가운데 줄에). 자리가 없으면 None."""
-    cand = [0.0] + [s * k * .5 for k in range(1, 80) for s in (1, -1)]; placed = []; out = []
-    for x, d in items:
-        for off in cand:
-            if abs(off) + d / 2 > hb: continue
-            if all((x - px) ** 2 + (off - py) ** 2 >= ((d + pd_) / 2 + .45) ** 2 for px, py, pd_ in placed): break
-        else: return None
-        placed.append((x, off, d)); out.append(off)
-    return out
-A = A.sort_values(["group", "cls", "all_phiD", "id"]).copy(); A["off"] = 0.0; HB = {}
-for g in ORDER:                                                                         # 줄마다 점이 겹치지 않는 가장 작은 반폭(pt) → 줄 높이(줄마다 다르다; a와 b가 같은 줄을 쓴다)
-    sub = A[A.group == g]; items = [((r.all_phiD - XA[0]) * SCALE, DIAM[r.cls]) for r in sub.itertuples()]; hb = 2.5
-    while (offs := swarm_row(items, hb)) is None: hb += .25
-    A.loc[sub.index, "off"] = offs; HB[g] = hb
-ROWH = {g: max(2 * HB[g] + 2.4, 11.5) for g in ORDER}                                   # 줄 높이(pt)
-EDGE_A = np.concatenate([[0.0], np.cumsum([ROWH[g] for g in ORDER])]); YC_A = {g: (EDGE_A[i] + EDGE_A[i + 1]) / 2 for i, g in enumerate(ORDER)}   # 줄 경계와 가운데(pt; 위 = 0)
-EDGE_C = np.arange(6) * PITCH_C * 72.0
-print("a: row heights (pt):", {g: round(ROWH[g], 1) for g in ORDER})
-HEAD = .20                                                                              # 줄 위의 머리글(CAGE, equal, DNase) 자리
-KEY = .26                                                                               # 축 이름 아래 기호 풀이 자리
-AXLAB = .34                                                                             # 눈금과 축 이름 자리
-MT, MB, GAPV = .10, .03, .14
-HA = EDGE_A[-1] / 72; HC = 5 * PITCH_C
-H = MT + HEAD + HA + AXLAB + KEY + GAPV + HEAD + HC + AXLAB + KEY + MB
-Y_A0 = H - MT - HEAD - HA                                                               # a·b 축의 아래 끝
-Y_C0 = MB + KEY + AXLAB                                                                 # c·d 축의 아래 끝
-fig = plt.figure(figsize=(W, H)); RD = fig.canvas.get_renderer()
-ov = fig.add_axes([0, 0, 1, 1]); ov.set_xlim(0, W); ov.set_ylim(0, H); ov.axis("off"); ov.set_zorder(5)
-def T(x, y, s, **kw):
-    kw.setdefault("fontsize", FS_NOTE); kw.setdefault("color", INK); kw.setdefault("ha", "left"); kw.setdefault("va", "center")
-    if "$" in s: kw.setdefault("math_fontfamily", "stixsans")
-    return ov.text(x, y, s, **kw)
-def mk(x, y, **kw): ov.plot([x], [y], ls="none", clip_on=False, **kw)
-def letter(x, y, s): ov.text(x, y, s, fontsize=FS_LET, fontweight="bold", ha="left", va="top", color=INK)
-def panel(x0, x1, y0, h, xlim, edges, xlabel):
-    """줄 그림 하나(세로 좌표 = 위에서부터의 pt): 하나 걸러 옅은 띠, 0°(CAGE 색)·45°(점선)·90°(DNase 색) 세로선, 위쪽 머리글, 아래 눈금."""
-    ax = fig.add_axes([x0 / W, y0 / H, (x1 - x0) / W, h / H])
-    for i in range(0, len(edges) - 1, 2): ax.axhspan(edges[i], edges[i + 1], color=BAND, lw=0, zorder=0)
-    ax.axvline(0, color=COL["CAGE"], lw=1.1, zorder=1); ax.axvline(90, color=COL["DNASE"], lw=1.1, zorder=1); ax.axvline(45, color=GRID, lw=.7, ls=(0, (3, 2)), zorder=1)
-    ax.set_xlim(*xlim); ax.set_ylim(edges[-1], 0); ax.set_yticks([]); ax.set_xticks([0, 30, 60, 90]); ax.set_xticklabels(["0°", "30°", "60°", "90°"])
-    for sp in ("top", "right", "left"): ax.spines[sp].set_visible(False)
-    ax.spines["bottom"].set_color(MUTED); ax.spines["bottom"].set_linewidth(.6)
-    ax.tick_params(labelsize=FS_NOTE, length=2.5, width=.6, color=MUTED, labelcolor=INK, pad=2)
-    ax.set_xlabel(xlabel, fontsize=FS_NOTE, color=INK, labelpad=2)
-    xin = lambda d: x0 + (d - xlim[0]) / (xlim[1] - xlim[0]) * (x1 - x0); yh = y0 + h + .10
-    T(xin(0), yh, "CAGE", ha="center", fontweight="bold"); T(xin(90), yh, "DNase", ha="center", fontweight="bold"); T(xin(45), yh, "equal", ha="center", color=MUTED)
-    return ax, xin
-def rownames(names, y0, h, centres):
-    for s, yc in zip(names, centres): T(LABW, y0 + h - yc / 72, s, ha="right")
-    T(LABW, y0 + h + .10, "Tissue-group annotation", ha="right", color=MUTED)
-FILL = lambda d, c=NEUTRAL: dict(marker="o", ms=d, mfc=c, mec="white", mew=.5)
-NUM = {"definition": "CAGE–DNase balance = atan2(DNase tau*, CAGE tau*) in degrees from the joint model of the CAGE, DNase and H3K27ac annotations of a tissue group; 0 = CAGE only (transcription initiation), "
-                     "90 = DNase only (accessibility), 45 = equal; defined when CAGE tau* + DNase tau* > 0",
-       "unit": "enriched GWAS–tissue-group pair: single-group annotation tau* > 0 with one-sided P < 0.05/12; 288 pairs from 77 of 106 GWAS; balance defined for 285 (all-track annotations)",
-       "colours": dict(points=NEUTRAL, line_0deg_CAGE=COL["CAGE"], line_90deg_DNase=COL["DNASE"])}
+# ------------------------------------------------------------------ 배치 (인치)
+H = 5.45
+TOP = H - .62                                              # 모든 축의 위 끝
+fig, ov = new_fig(H)
+# ---- a
+AX0, AW, AH = .50, 2.12, 2.40; AY0 = TOP - AH
+XL, YL = (-.75, 4.15), (-2.75, 5.40)
+ax = add_ax(fig, H, AX0, AY0, AW, AH)
+ax.axvline(0, color=GRID, lw=.6, zorder=.5); ax.axhline(0, color=MUTED, lw=.6, zorder=1)
+ax.plot([XL[0], XL[1]], [XL[0], XL[1]], color=MUTED, lw=.6, zorder=1, solid_capstyle="butt")
+for l in LAYS:
+    for t in B14:
+        r = A[l].loc[t]; lo, hi = r.mu - Z * r.mu_se, r.mu + Z * r.mu_se; assert XL[0] < r.nu < XL[1] and YL[0] < lo and hi < YL[1], (l, t)
+        ci_v(ax, r.nu, lo, hi, tint(COL[l], .55), lw=.8)
+for l in LAYS: ax.plot(A[l].nu, A[l].mu, zorder=3, **MK_F(COL[l]))
+MEAN = lambda c: dict(marker="D", ms=4.6, mfc=c, mec=INK, mew=.8, ls="none")                # 14형질의 역분산 가중 평균(그림 6b의 평균 마름모와 같은 기호)
+for l in LAYS: ax.plot([IV[l]["nu"]], [IV[l]["mu"]], zorder=5, **MEAN(COL[l]))
+ax.set_xlim(*XL); ax.set_ylim(*YL); ax.set_xticks([0, 1, 2, 3, 4]); ax.set_yticks([-2, 0, 2, 4])
+dot_axis(ax, zero=False, left=True)
+ax.set_xlabel(TAU + " with effect annotations only", fontsize=FS, color=INK, labelpad=2, math_fontfamily="stixsans")
+ax.set_ylabel(TAU + " with activity bins", fontsize=FS, color=INK, labelpad=2, math_fontfamily="stixsans")
+LBL = [("CAGE", "N_LDL", -.12, 0, "right"), ("CAGE", "TC", -.02, None, "center"), ("DNASE", "BMD", .13, .22, "left")]      # dy None = 구간 위
+for l, t, dx, dy, ha in LBL:
+    r = A[l].loc[t]; s = "Height, BMD" if t == "BMD" else ABB[bare(t)]
+    ax.text(r.nu + dx, r.mu + (Z * r.mu_se + .27 if dy is None else dy), s, fontsize=FSS, color=INK, ha=ha, va="center")
+letter(ov, AX0 - .44, H - .04, "a")
+x = AX0; yk = H - .47
+for l in LAYS: x = key(ov, fig, x, yk, MK_F(COL[l]), LAB[l])
+key(ov, fig, x, yk, dict(marker="D", ms=4.0, mfc="white", mec=INK, mew=.8, ls="none"), "mean of 14 traits")
 
-# ------------------------------------------------------------------ a 쌍마다의 균형 (줄 = 조직 묶음 주석)
-axa, xin_a = panel(AX0, AX1, Y_A0, HA, XA, EDGE_A, BAL + " of each enriched GWAS–tissue-group pair")
-print("a: largest vertical offset per row (pt):", A.groupby("group").off.agg(lambda v: v.abs().max()).to_dict())
-for r in A.sort_values("cls", ascending=False).itertuples():                           # s.e.가 작은(큰) 점을 위에 그린다
-    assert XA[0] + 2 < r.all_phiD < XA[1] - 2, (r.id, r.all_phiD)
-    axa.plot([r.all_phiD], [YC_A[r.group] - r.off], ls="none", zorder=3 + .1 * (2 - r.cls), **FILL(DIAM[r.cls]))   # 세로 좌표는 pt(위 = 0); 어긋남 +는 위쪽
-rownames([LN[g] for g in ORDER], Y_A0, HA, [YC_A[g] for g in ORDER])
-NUM["a_row_order_top_to_bottom"] = ORDER
-NUM["a_counts"] = dict(pairs=len(A), gwas=int(A.id.nunique()), by_annotation={g: int((A.group == g).sum()) for g in ORDER},
-                       by_size_class={("<10", "10-20", ">20")[k]: int(v) for k, v in A.cls.value_counts().sort_index().items()},
-                       below_45=int((A.all_phiD < 45).sum()), above_45=int((A.all_phiD > 45).sum()), below_0=int((A.all_phiD < 0).sum()), above_90=int((A.all_phiD > 90).sum()),
-                       min=float(A.all_phiD.min()), max=float(A.all_phiD.max()),
-                       cage_gt_dnase_p05=int((PR.all_c1 / PR.all_c1_se > 1.645).sum()), dnase_gt_cage_p05=int((PR.all_c1 / PR.all_c1_se < -1.645).sum()))
-NUM["a_pairs"] = [dict(id=r.id, trait=r.trait, category=r.category, annotation=r.group, balance=float(r.all_phiD), se=float(r.all_phiD_se), size_class=("<10", "10-20", ">20")[r.cls]) for r in A.itertuples()]
+# ---- b, c (줄을 같이 쓴다)
+ROWS = [(g, i) for i, g in enumerate(G11)] + [("neural_cells", 11.6), ("pooled", 13.2)]
+YLIM = (13.85, -.65); PH = TOP - .46; PY0 = .46
+BX0, PW, GAP = 4.20, 1.40, .16; CX0 = BX0 + PW + GAP
+RL = {**LN, "neural_cells": "Neural cells (n = 7)", "pooled": "Mean of 11 groups"}
+def style(g, c, shape="o"):
+    if g == "neural_cells": return MK_O(c, ms=2.9 if shape == "o" else 2.7, marker=shape)                 # 쌍 7개: 빈 기호(합친 값에 들어가지 않는다)
+    if g == "pooled": return MK_F(c, ms=5.0 if shape == "o" else 4.6, marker=shape)
+    return MK_F(c, ms=3.8 if shape == "o" else 3.5, marker=shape)
+def rows_axis(ax, xlim, ticks, xlabel):
+    for y in (10.8, 12.4): ax.axhline(y, color=GRID, lw=.6, zorder=.5)
+    ax.set_xlim(*xlim); ax.set_ylim(*YLIM); ax.set_xticks(ticks); dot_axis(ax, xlabel)
+# b
+axb = add_ax(fig, H, BX0, PY0, PW, PH); BXL = (-.62, 1.28)
+SER_B = [("CAGE", "CAGE", "o", -.27), ("DNASE", "DNASE", "o", 0.0), ("DNASE_L", "DNASE", "D", .27)]
+for g, y in ROWS:
+    for k, l, shp, dy in SER_B:
+        p = B[g][k]; assert BXL[0] < p["lo"] and p["hi"] < BXL[1], (g, k)
+        ci_h(axb, p["lo"], p["hi"], y + dy, COL[l]); axb.plot([p["est"]], [y + dy], zorder=3, **style(g, COL[l], shp))
+    axb.text(-.045, y, RL[g], transform=axb.get_yaxis_transform(), ha="right", va="center", fontsize=FS, color=INK)
+rows_axis(axb, BXL, [-.5, 0, .5, 1], TAU + " with activity bins")
+letter(ov, BX0 - 1.28, H - .04, "b")
+for j, (s, sty) in enumerate([("CAGE, four activity bins", MK_F(COL["CAGE"])), ("DNase, four activity bins", MK_F(COL["DNASE"])), ("DNase, seven activity bins", MK_F(COL["DNASE"], ms=3.5, marker="D"))]):
+    key(ov, fig, BX0 - .02, H - .17 - j * .15, sty, s)
+# c
+axc = add_ax(fig, H, CX0, PY0, PW, PH); CXL = (-.72, 1.83)
+SER_C = [("CAGE", -.15), ("DNASE", .15)]
+for g, y in ROWS:
+    for l, dy in SER_C:
+        p = C[g][l]; assert CXL[0] < p["lo"] and p["hi"] < CXL[1], (g, l)
+        ci_h(axc, p["lo"], p["hi"], y + dy, COL[l]); axc.plot([p["est"]], [y + dy], zorder=3, **style(g, COL[l]))
+rows_axis(axc, CXL, [-.5, 0, .5, 1, 1.5], DTAU + " between matched halves")
+letter(ov, CX0 - .10, H - .04, "c")
+for j, l in enumerate(LAYS): key(ov, fig, CX0 + .08, H - .32 - j * .15, MK_F(COL[l]), LAB[l])
 
-# ------------------------------------------------------------------ b 주석마다: 가중 모형의 평균 ± 95% CI, 중앙값, 쌍 수
-axb, xin_b = panel(BX0, BX1, Y_A0, HA, XB, EDGE_A, "Mean " + BAL + " (95% CI)")
-NUM["b"] = {}
-for i, g in enumerate(ORDER):
-    m, se, med, n = float(M12.model_mean[g]), float(M12.se_jackknife[g]), float(M12["median"][g]), int(M12.n_pairs[g]); lo, hi = m - Z * se, m + Z * se; assert XB[0] < lo and hi < XB[1] and XB[0] < med < XB[1], g
-    yc = YC_A[g]; axb.plot([lo, hi], [yc, yc], color=NEUTRAL, lw=.9, solid_capstyle="butt", zorder=2); axb.plot([m], [yc], ls="none", zorder=3, **FILL(4.4))
-    axb.plot([med, med], [yc + 1.7, yc + 5.3], color=INK, lw=1.0, solid_capstyle="butt", zorder=4)   # 중앙값: 평균의 선 아래쪽에 짧은 세로선(선을 가로지르면 신뢰구간 끝처럼 보인다)
-    T(XN, Y_A0 + HA - yc / 72, f"{n}", ha="right", color=MUTED)
-    NUM["b"][g] = dict(name=LN[g], n_pairs=n, model_mean=m, se_jackknife=se, ci95=[lo, hi], median=med)
-T(XN, Y_A0 + HA + .10, "$n$", ha="right", color=MUTED)
+# ---- d
+DX0, DW, DPITCH = 1.42, 1.20, .215; DH = len(PROPS) * DPITCH; DY0 = .46
+axd = add_ax(fig, H, DX0, DY0, DW, DH); cD = COL["DNASE"]
+for i, (col, lab) in enumerate(PROPS):
+    for s, sty, dy in (("H10", MK_F(cD), -.19), ("Lo10", MK_O(cD), .19)):
+        p = D[col][s]; ci_h(axd, p["q1"], p["q3"], i + dy, cD); axd.plot([p["median"]], [i + dy], zorder=3, **sty)
+    axd.text(-.05, i, lab, transform=axd.get_yaxis_transform(), ha="right", va="center", fontsize=FS, color=INK)
+axd.set_xlim(0, 90); axd.set_ylim(len(PROPS) - .5, -.5); axd.set_xticks([0, 20, 40, 60, 80]); dot_axis(axd, "SNPs in category (%)", zero=False)
+axd.spines["left"].set_visible(True); axd.spines["left"].set_color(MUTED); axd.spines["left"].set_linewidth(.6)
+DTOP = DY0 + DH
+letter(ov, AX0 - .44, DTOP + .52, "d")
+key(ov, fig, DX0 - .02, DTOP + .29, MK_F(cD), "larger-effect half"); key(ov, fig, DX0 - .02, DTOP + .14, MK_O(cD), "smaller-effect half")
 
-# ------------------------------------------------------------------ c 다섯 주석 × 세 구성
-axc, xin_c = panel(CX0, CX1, Y_C0, HC, XB, EDGE_C, "Mean " + BAL + " (95% CI)")
-CSTY = [("all", "all tracks", dict(marker="o", ms=4.4, mfc=NEUTRAL, mec="white", mew=.5), -.27),
-        ("res", "three units per layer", dict(marker="s", ms=3.7 - .85, mfc="white", mec=NEUTRAL, mew=.85), 0.0),
-        ("mat", "cell-type-matched", dict(marker="D", ms=3.9, mfc=INK, mec="white", mew=.5), .27)]
-def rows5(ax, stys, key):
-    out = {}
-    for i, g in enumerate(ROWS5):
-        for lab, name, sty, dy in stys:
-            m, se = float(M5.model_mean[(lab, g)]), float(M5.se_jackknife[(lab, g)]); lo, hi = m - Z * se, m + Z * se; assert XB[0] < lo and hi < XB[1], (lab, g, lo, hi)
-            yy = (i + .5 + dy) * PITCH_C * 72; ax.plot([lo, hi], [yy, yy], color=sty.get("mec") if sty["mfc"] == "white" else sty["mfc"], lw=.9, solid_capstyle="butt", zorder=2); ax.plot([m], [yy], ls="none", zorder=3, **sty)
-            out.setdefault(g, {})[lab] = dict(n_pairs=int(M5.n_pairs[(lab, g)]), model_mean=m, se_jackknife=se, ci95=[lo, hi], median=float(M5["median"][(lab, g)]))
-    return out
-NUM["c"] = rows5(axc, CSTY, "c"); NUM["c_row_order_top_to_bottom"] = ROWS5
-rownames([LN[g] for g in ROWS5], Y_C0, HC, [(i + .5) * PITCH_C * 72 for i in range(5)])
+check_save(fig, "fig4")
 
-# ------------------------------------------------------------------ d 다섯 주석: TSS에서 1 kb 밖과 안
-axd, xin_d = panel(DX0, DX1, Y_C0, HC, XB, EDGE_C, "Mean " + BAL + " (95% CI)")
-DSTY = [("dist", "more than 1 kb from a TSS", dict(marker="o", ms=4.4, mfc=NEUTRAL, mec="white", mew=.5), -.17),
-        ("prox", "within 1 kb of a TSS", dict(marker="o", ms=4.4 - .85, mfc="white", mec=NEUTRAL, mew=.85), .17)]
-NUM["d"] = rows5(axd, DSTY, "d")
-def con(c, k):
-    r = CON[(CON.construction == c) & (CON.contrast == k)]; assert len(r) == 1, (c, k); r = r.iloc[0]; return dict(estimate=float(r.estimate), se_jackknife=float(r.se_jackknife), p=float(r.p))
-NUM["stromal_minus_mean_of_four"] = {c: con(c, "stromal − mean of four") for c in ("all", "res", "mat", "dist", "prox", "dist − prox")}
-
-# ------------------------------------------------------------------ 기호 풀이 (패널 아래)
-def key_row(x, y, items):
-    """표지와 글을 가로로 늘어놓는다. items = [(그리는 함수(x, y), 글)]."""
-    for draw, s in items:
-        draw(x + .05, y); t = T(x + .15, y, s); x += .15 + t.get_window_extent(RD).width / fig.dpi + .16
-    return x
-YK_A = Y_A0 - AXLAB - .16
-x = AX0; t = T(x, YK_A, "Standard error of the balance", color=MUTED); x += t.get_window_extent(RD).width / fig.dpi + .12
-key_row(x, YK_A, [((lambda xx, yy, d=d: mk(xx, yy, **FILL(d))), s) for d, s in zip(DIAM, [f"< {SE_CUT[0]:.0f}°", f"{SE_CUT[0]:.0f}–{SE_CUT[1]:.0f}°", f"> {SE_CUT[1]:.0f}°"])])
-def k_mean(xx, yy): ov.plot([xx - .07, xx + .07], [yy, yy], color=NEUTRAL, lw=.9, solid_capstyle="butt"); mk(xx, yy, **FILL(4.4))
-def k_med(xx, yy): ov.plot([xx, xx], [yy - .025, yy + .025], color=INK, lw=1.0, solid_capstyle="butt")
-key_row(BX0 + .04, YK_A, [(k_mean, "mean"), (k_med, "median of the pairs")])
-YK_C = Y_C0 - AXLAB - .16
-key_row(CX0, YK_C, [((lambda xx, yy, sty=sty: mk(xx, yy, **sty)), name) for _, name, sty, _ in CSTY])
-key_row(DX0, YK_C, [((lambda xx, yy, sty=sty: mk(xx, yy, **sty)), name) for _, name, sty, _ in DSTY])
-
-# ------------------------------------------------------------------ 패널 글자
-YL_A = H - .03; YL_C = Y_C0 + HC + HEAD + .06
-letter(.04, YL_A, "a"); letter(BX0 - .22, YL_A, "b"); letter(.04, YL_C, "c"); letter(DX0 - .22, YL_C, "d")
-
-# ------------------------------------------------------------------ 겹침·잘림 점검 후 저장
-def text_issues(fig):
-    fig.canvas.draw(); rd = fig.canvas.get_renderer(); fb = fig.bbox
-    ts = [t for t in fig.findobj(matplotlib.text.Text) if t.get_visible() and t.get_text().strip()]
-    for t in ts:
-        s = t.get_text(); assert "τ" not in s and "φ" not in s and "\t" not in s, repr(s)
-    bb = [(t, matplotlib.text.Text.get_window_extent(t, rd)) for t in ts]
-    ovl = [(a.get_text(), b.get_text()) for i, (a, x) in enumerate(bb) for b, y in bb[i + 1:] if x.overlaps(y)]
-    cl = [t.get_text() for t, x in bb if x.x0 < fb.x0 - 1 or x.x1 > fb.x1 + 1 or x.y0 < fb.y0 - 1 or x.y1 > fb.y1 + 1]
-    return ovl, cl
-ovl, cl = text_issues(fig); print("text overlaps:", ovl); print("clipped:", cl)
-fig.savefig(OUT / "fig4.png", dpi=300); fig.savefig(OUT / "fig4.pdf"); plt.close(fig)
-NUM["inputs"] = USED; NUM["figure_size_in"] = [W, H]
-(OUT / "numbers_fig4.json").write_text(json.dumps(NUM, indent=1, default=float, ensure_ascii=False), encoding="utf-8")
-print("a:", NUM["a_counts"]); print("b:", {LN[g]: (round(v["model_mean"], 1), round(v["median"], 1), v["n_pairs"]) for g, v in NUM["b"].items()})
-print("c:", {LN[g]: {k: round(v["model_mean"], 1) for k, v in d.items()} for g, d in NUM["c"].items()}); print("d:", {LN[g]: {k: round(v["model_mean"], 1) for k, v in d.items()} for g, d in NUM["d"].items()})
-print("stromal − mean of four:", {k: (round(v["estimate"], 1), round(v["se_jackknife"], 1)) for k, v in NUM["stromal_minus_mean_of_four"].items()})
-assert not ovl and not cl
-print(f"saved {OUT / 'fig4.png'} ({W} × {H:.2f} in)")
+# ------------------------------------------------------------------ 그림에 그린 값
+NUM = {"sources": {"a": "e26_tissue_specificity/results/a05_axis3_bench.csv (nu = effects only, T3all; mu = with four activity bins per layer, EAb)",
+                   "b": "e26_tissue_specificity/results/a05_axis5.csv (twelve-group model; mu = EAb, mu_L = EAbL; pooled = M, M_L over 11 groups, 246 pairs)",
+                   "c": "e25_layer_generality/results/z05_supplementary.csv, set == 'twelve' (delta per group; Delta pooled over 11 groups, 246 pairs)",
+                   "d": "e26_tissue_specificity/results/a01_annot_props.csv (sets H10 and Lo10; median and quartiles across the 12 tissue groups, computed here)"},
+       "a": {l: {t: dict(name=NAME[t], nu=float(A[l].nu[t]), nu_se=float(A[l].nu_se[t]), mu=float(A[l].mu[t]), mu_se=float(A[l].mu_se[t])) for t in B14} for l in LAYS},
+       "a_ivw_mean": IV, "a_labelled": ["LDL cholesterol (CAGE)", "Total cholesterol (CAGE)", "Height and Bone mineral density (DNase)"],
+       "a_n_mu_above_half_nu": {l: int((A[l].mu > .5 * A[l].nu).sum()) for l in LAYS},
+       "row_order": [RL[g] for g, _ in ROWS], "pairs_per_group": NP, "b": B, "c": C, "d": {lab: D[col] for col, lab in PROPS},
+       "colours": {"CAGE": COL["CAGE"], "DNase": COL["DNASE"]}}
+save_numbers("fig4", NUM)
+print(f"saved {OUT / 'fig4.png'} ({W} x {H:.2f} in)"); print("IVW", IV)
+print("pooled b", {k: round(v["est"], 3) for k, v in B["pooled"].items()}, "c", {k: round(v["est"], 3) for k, v in C["pooled"].items()})
+print("d", {lab: {s: round(D[col][s]["median"], 1) for s in ("H10", "Lo10")} for col, lab in PROPS})

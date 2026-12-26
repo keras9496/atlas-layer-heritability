@@ -58,7 +58,7 @@ STEPS=(
 "e05_v02_val           | e05_v03_main e05_v04_val_sumstats | $E/e05_layer_map  | $P scripts/v02_sldsc.py val"
 "e05_v03_val           | e05_v02_val             | $E/e05_layer_map            | $P scripts/v03_tests.py val"
 "e05_v05_loo           | e05_v03_val             | $E/e05_layer_map            | $P scripts/v05_posthoc_loo.py"
-# ---- e04 continued: own-layer comparison (Fig. 5a) and summary
+# ---- e04 continued: own-layer comparison and summary
 "e04_w05_own_layer     | e04_w03_sldsc e05_v03_val e03_y04_B | $E/e04_measured_annotations | $P scripts/w05_own_layer.py"
 "e04_w04_summary       | e04_w05_own_layer e03_y06_eqtl | $E/e04_measured_annotations | $P scripts/w04_summary.py"
 # ---- e06: thresholds (3g)
@@ -205,8 +205,8 @@ add e22_w08_pd       "$(allof e22_w01_panelpd 6) e22_w05_panel" $D "$PU scripts/
 add e22_w09_weighted "e22_w08_pd"       $D "$PU scripts/w09_weighted.py"
 add e22_w09b_total   "e22_w09_weighted" $D "$PU scripts/w09b_total.py"
 add e22_w10_constructions "e22_w09_weighted" $D "$PU scripts/w10_constructions.py"
-# ---- figures and the values drawn in them
-add figures "e19_t01_extract e20_u03_pairs e21_v02_types e22_w06_actbin e22_w07_central e22_w09b_total e22_w10_constructions" figures "$PU make_figures.py"
+# ---- the figures that read the results of e01-e22 only, and the values drawn in them (fig3-fig6: make_figures.py later, after e23-e27)
+add figures "e19_t01_extract e20_u03_pairs e21_v02_types e22_w06_actbin e22_w07_central e22_w09b_total e22_w10_constructions" figures "$PU make_figures.py base"
 
 trim() { echo "$1" | sed -E 's/^ +| +$//g'; }
 if [ "${1:-}" = "list" ]; then for s in "${STEPS[@]}"; do IFS='|' read -r n r d c <<< "$s"; printf "%-26s needs: %s\n" "$(trim "$n")" "$(trim "$r")"; done; exit 0; fi

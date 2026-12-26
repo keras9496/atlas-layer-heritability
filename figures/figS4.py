@@ -1,80 +1,110 @@
 # -*- coding: utf-8 -*-
-"""Supplementary Figure S4 — stromal 주석에 농축된 쌍 32개의 CAGE–DNase 균형 (106개 GWAS 가운데 stromal 주석이 농축된 GWAS).
- 줄 = GWAS 하나(층위당 세 단위 주석의 균형의 s.e.가 작은 것부터; 세 단위 균형이 정의되지 않는 쌍은 맨 아래).
- 진한 원과 선 = 층위당 세 단위 주석(재추출 20회 평균)의 균형 ± 95% CI. 옅은 표지 = 같은 쌍의 전체 트랙 주석(빈 원)과 세포형 일치 주석(빈 마름모)의 균형(구간은 그리지 않는다).
- 95% CI가 가로 범위를 넘으면 끝에서 자르고 작은 세모로 표시한다. 균형이 정의되지 않는(CAGE τ* + DNase τ* ≤ 0) 구성은 그리지 않는다.
- 오른쪽 칸 = 형질 범주(기술용). 세로선: 0°(CAGE만), 45°(같음), 90°(DNase만) — 그림 4와 같다.
- 자료: e22_benchmark14/results/w05_pairs.csv. 새 통계 없음.
+"""Supplementary Figure S4 — 14형질의 예상 조직 묶음에서 세 층위를 함께 적합한 값.
+ a 형질마다 예상 조직 묶음에서 세 층위(CAGE, DNase, H3K27ac)를 함께 적합한 τ* ± 95% CI. 층위당 세 단위, 재추출 20회 평균(w04_layers.csv).
+ b 형질마다 CAGE − DNase 대비 ± 95% CI: 채운 점 = 층위당 세 단위(a와 같은 적합), 빈 점 = 세포형을 맞춘 층위(w04_controls.csv, model == matched).
+ c 같은 대비를 TSS에서 1 kb 밖의 SNP(채운 점, model == distal)와 1 kb 안의 SNP(빈 점, model == proximal)에서.
+   b와 c는 줄(형질)과 가로 눈금이 같다. 옅은 띠 = 같은 조직 묶음의 형질(하나 걸러). 같은 적합의 CAGE–DNase 균형은 그림 3b에 있다.
+ 자료: e22_benchmark14/results/w04_layers.csv, w04_controls.csv. 결과 파일만 읽는다. 새 적합 없음.
 실행: python figures/figS4.py      (저장소 뿌리에서; 모두 한 번에는 python figures/make_figures.py)
 출력: figures/out/figS4.png, figS4.pdf, numbers_figS4.json
 """
-import sys, json
+import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import numpy as np, pandas as pd
-import matplotlib
-import matplotlib.pyplot as plt
-from common import R as RESROOT, COL, INK, MUTED, GRID
+from panels import *
+from matplotlib.lines import Line2D
+from matplotlib.patches import Rectangle
 
-plt.rcParams.update({"font.family": "Arial", "font.size": 7, "text.color": INK, "pdf.fonttype": 42, "axes.unicode_minus": True})
-FS, FSS, Z = 7.0, 6.5, 1.96
-BAL = "CAGE–DNase balance"; NEUTRAL, LIGHT, BAND = "#555555", "#8a8a8a", "#f3f3f1"
-OUT = Path(__file__).resolve().parent / "out"; OUT.mkdir(parents=True, exist_ok=True)
-PR = pd.read_csv(RESROOT / "e22_benchmark14" / "results" / "w05_pairs.csv"); S = PR[PR.group == "stromal"].copy(); assert len(S) == 32
-for c in ("all", "res", "mat"): S[c + "_ok"] = S[c + "_valid"].astype(str).str.lower() == "true"
-assert S.all_ok.all() and S.res_ok.sum() == 31 and S.mat_ok.sum() == 30
-NAME = {"T055": "Forced vital capacity", "T070": "Heel bone mineral density", "T086": "Balding", "T009": "Glaucoma", "T060": "Height", "T005": "Chronic obstructive pulmonary disease", "T031": "Inguinal hernia",
-        "T064": "Waist–hip ratio adjusted for BMI", "T015": "Total hip replacement", "T028": "Varicose veins", "T072": "Birth weight, maternal effect", "T057": "Diastolic blood pressure",
-        "T106": "Structural connectivity, global (brain imaging)", "T026": "Primary open-angle glaucoma", "T036": "Abdominal aortic aneurysm", "T083": "Platelet distribution width", "T082": "Reticulocyte count",
-        "T004": "Knee osteoarthritis", "T069": "Birth weight, fetal effect", "T008": "Atrial fibrillation", "T076": "Aspartate aminotransferase", "T074": "IGF-1", "T016": "Diverticulosis and diverticulitis",
-        "T014": "Gastrointestinal disease", "T063": "Total protein", "T032": "Endometriosis", "T011": "Coronary artery disease", "T092": "Total cholesterol", "T089": "Phosphate", "T043": "Acute appendicitis",
-        "T087": "Alkaline phosphatase", "T066": "Creatinine"}
-assert set(S.id) == set(NAME), set(S.id) ^ set(NAME)
-S = pd.concat([S[S.res_ok].sort_values(["res_phiD_se", "id"]), S[~S.res_ok].sort_values("id")]); n = len(S)
+LY = pd.read_csv(E22 / "w04_layers.csv").set_index("trait"); assert set(LY.index) == set(B14) and LY.index.is_unique
+CT = pd.read_csv(E22 / "w04_controls.csv"); assert len(CT) == 42 and set(CT.model) == {"matched", "distal", "proximal"} and CT.groupby(["trait", "model"]).size().max() == 1
+CTL = {m: CT[CT.model == m].set_index("trait").loc[B14] for m in ("matched", "distal", "proximal")}
+n = len(B14); LAY = ["CAGE", "DNASE", "H3K27ac"]; KEY = {"CAGE": "cage", "DNASE": "dnase", "H3K27ac": "h3k27ac"}; SHORT = {"CAGE": "CAGE", "DNASE": "DNase", "H3K27ac": "H3K27ac"}
+for t in B14:
+    r = LY.loc[t]; assert abs(r.c1 - (r.cage - r.dnase)) < 1e-9 and [m for m in LAY if r[KEY[m]] == max(r.cage, r.dnase, r.h3k27ac)][0] == r.top, t
+def chk(x, target, nd=2): assert abs(float(x) - target) <= .5 * 10 ** -nd + 1e-9, (x, target)
+h, b_ = LY.loc["N_HEIGHT"], LY.loc["BMD"]                                                          # w04_summary.txt에 적힌 값과 대조
+chk(h.cage, .88); chk(h.dnase, 1.48); chk(h.c1, -.61); chk(h.c1_se, .38); chk(b_.c1, -1.21); chk(b_.c1_se, .45); chk(LY.c1["N_AD"], 3.76); chk(LY.c1_se["N_AD"], 1.37)
+chk(CTL["matched"].c1["N_HEIGHT"], -1.03); chk(CTL["matched"].c1["BMD"], -2.23); chk(CTL["distal"].c1["N_HEIGHT"], -1.47); chk(CTL["proximal"].c1["N_HEIGHT"], -.37)
+assert [t for t in B14 if LY.top[t] == "DNASE"] == ["N_HEIGHT", "BMD"] and all(LY.top[t] == "CAGE" for t in B14 if t not in ("N_HEIGHT", "BMD"))
+SAME = {m: int(sum((CTL[m].c1[t] > 0) == (LY.c1[t] > 0) for t in B14)) for m in CTL}; assert SAME == {"matched": 14, "distal": 14, "proximal": 12}
+assert [g for g, k in B14_GROUPS for _ in range(k)] == LY.loc[B14, "group"].tolist()
+groups = []; i0 = 0
+for g, k in B14_GROUPS: groups.append((g, i0, i0 + k - 1)); i0 += k
 
-W = 7.2; XNAME = 2.50; AX0, AX1 = XNAME + .10, 6.02; XCAT = AX1 + .12
-PITCH = .158; PH = n * PITCH; MB, MT = .62, .30; H = MB + PH + MT; XL = (-60.0, 150.0)
-fig = plt.figure(figsize=(W, H)); ov = fig.add_axes([0, 0, 1, 1]); ov.set_xlim(0, W); ov.set_ylim(0, H); ov.axis("off"); ov.set_zorder(5)
-ax = fig.add_axes([AX0 / W, MB / H, (AX1 - AX0) / W, PH / H])
-for i in range(0, n, 2): ax.axhspan(i - .5, i + .5, color=BAND, lw=0, zorder=0)
-ax.axvline(0, color=COL["CAGE"], lw=1.1, zorder=1); ax.axvline(90, color=COL["DNASE"], lw=1.1, zorder=1); ax.axvline(45, color=GRID, lw=.7, ls=(0, (3, 2)), zorder=1)
-M_RES = dict(marker="o", ms=4.2, mfc=NEUTRAL, mec="white", mew=.5, ls="none"); M_ALL = dict(marker="o", ms=3.4 - .7, mfc="white", mec=LIGHT, mew=.7, ls="none"); M_MAT = dict(marker="D", ms=3.1 - .7, mfc="white", mec=LIGHT, mew=.7, ls="none")
-NUM = {"rows_top_to_bottom": [], "x_range": list(XL), "truncated_intervals": []}
-for i, r in enumerate(S.itertuples()):
-    if r.all_ok and XL[0] < r.all_phiD < XL[1]: ax.plot([r.all_phiD], [i - .22], zorder=2.5, **M_ALL)
-    if r.mat_ok and XL[0] < r.mat_phiD < XL[1]: ax.plot([r.mat_phiD], [i + .22], zorder=2.5, **M_MAT)
-    if r.res_ok:
-        lo, hi = r.res_phiD - Z * r.res_phiD_se, r.res_phiD + Z * r.res_phiD_se; l2, h2 = max(lo, XL[0] + 2.5), min(hi, XL[1] - 2.5)
-        ax.plot([l2, h2], [i, i], color=NEUTRAL, lw=.9, solid_capstyle="butt", zorder=2); ax.plot([r.res_phiD], [i], zorder=3, **M_RES)
-        if lo < l2: ax.plot([l2], [i], marker="<", ms=2.6, mfc=NEUTRAL, mec="none", ls="none", zorder=2)
-        if hi > h2: ax.plot([h2], [i], marker=">", ms=2.6, mfc=NEUTRAL, mec="none", ls="none", zorder=2)
-        if lo < l2 or hi > h2: NUM["truncated_intervals"].append(NAME[r.id])
-    y = MB + PH - (i + .5) * PITCH
-    ov.text(XNAME, y, NAME[r.id], ha="right", va="center", fontsize=FS, color=INK); ov.text(XCAT, y, r.category, ha="left", va="center", fontsize=FSS, color=MUTED)
-    NUM["rows_top_to_bottom"].append(dict(id=r.id, name=NAME[r.id], panel_label=r.trait, category=r.category,
-                                          three_units=dict(balance=float(r.res_phiD), se=float(r.res_phiD_se), defined=bool(r.res_ok)), all_tracks=dict(balance=float(r.all_phiD), se=float(r.all_phiD_se), defined=bool(r.all_ok)),
-                                          cell_type_matched=dict(balance=float(r.mat_phiD), se=float(r.mat_phiD_se), defined=bool(r.mat_ok))))
-ax.set_xlim(*XL); ax.set_ylim(n - .5, -.5); ax.set_yticks([]); ax.set_xticks([0, 30, 60, 90, 120]); ax.set_xticklabels(["0°", "30°", "60°", "90°", "120°"])
-for sp in ("top", "right", "left"): ax.spines[sp].set_visible(False)
-ax.spines["bottom"].set_color(MUTED); ax.spines["bottom"].set_linewidth(.6)
-ax.tick_params(labelsize=FSS, length=2.5, width=.6, color=MUTED, labelcolor=INK, pad=2)
-ax.set_xlabel(BAL + " in the stromal/mesenchymal annotation", fontsize=FSS, color=INK, labelpad=2)
-xin = lambda d: AX0 + (d - XL[0]) / (XL[1] - XL[0]) * (AX1 - AX0); yh = MB + PH + .10
-ov.text(xin(0), yh, "CAGE", ha="center", va="center", fontsize=FSS, fontweight="bold", color=INK); ov.text(xin(90), yh, "DNase", ha="center", va="center", fontsize=FSS, fontweight="bold", color=INK)
-ov.text(xin(45), yh, "equal", ha="center", va="center", fontsize=FSS, color=MUTED)
-ov.text(XNAME, yh, "GWAS enriched in the annotation", ha="right", va="center", fontsize=FSS, color=MUTED); ov.text(XCAT, yh, "Trait category", ha="left", va="center", fontsize=FSS, color=MUTED)
-yk = MB - .50; x = AX0 - .9; rd = fig.canvas.get_renderer()
-for kind, s in (("res", "three units per layer (95% CI)"), ("all", "all tracks"), ("mat", "cell-type-matched")):
-    if kind == "res": ov.plot([x - .03, x + .13], [yk, yk], color=NEUTRAL, lw=.9, solid_capstyle="butt"); ov.plot([x + .05], [yk], clip_on=False, **M_RES)
-    else: ov.plot([x + .05], [yk], clip_on=False, **(M_ALL if kind == "all" else M_MAT))
-    t_ = ov.text(x + .19, yk, s, fontsize=FSS, color=INK, ha="left", va="center"); fig.canvas.draw(); x += .19 + t_.get_window_extent(rd).width / fig.dpi + .20
+# ------------------------------------------------------------------ 배치 (인치): 위 a, 아래 b와 c
+A_TOP, A_H, A_BELOW = .30, 1.85, .80               # a 위(패널 글자·범례), 축 높이, 축 아래(기울인 눈금 글자, 묶음 괄호와 이름)
+ROWH, C_TOP, C_BELOW = .17, .40, .42               # 아래 블록: 줄 높이, 축 위(패널 글자·풀이), 축 아래(눈금·축 이름)
+HBOT = C_TOP + n * ROWH + C_BELOW; H = HBOT + A_TOP + A_H + A_BELOW
+fig, ov = new_fig(H); RD = fig.canvas.get_renderer()
+def clean(a): a.spines[["top", "right"]].set_visible(False); a.tick_params(length=2.5, color=MUTED, width=.6, labelsize=FSS, labelcolor=INK, pad=2)
+def frame(a):
+    for s_ in ("left", "bottom"): a.spines[s_].set_color(MUTED); a.spines[s_].set_linewidth(.6)
 
-fig.canvas.draw(); fb = fig.bbox
-ts = [t_ for t_ in fig.findobj(matplotlib.text.Text) if t_.get_visible() and t_.get_text().strip()]; ext = [(t_, matplotlib.text.Text.get_window_extent(t_, rd)) for t_ in ts]
-cl = [t_.get_text() for t_, e in ext if e.x0 < fb.x0 or e.x1 > fb.x1 or e.y0 < fb.y0 or e.y1 > fb.y1]; ovl = [(a.get_text(), b.get_text()) for i, (a, x_) in enumerate(ext) for b, y_ in ext[i + 1:] if x_.overlaps(y_)]
-print("clipped:", cl, "| overlaps:", ovl); assert not cl and not ovl
-fig.savefig(OUT / "figS4.png", dpi=300); fig.savefig(OUT / "figS4.pdf"); plt.close(fig)
-NUM.update(n_pairs=n, n_three_units_defined=int(S.res_ok.sum()), n_cell_type_matched_defined=int(S.mat_ok.sum()), by_category=S.category.value_counts().to_dict(),
-           ten_most_precise=[(NAME[r.id], round(float(r.res_phiD), 1), round(float(r.res_phiD_se), 1)) for r in S.head(10).itertuples()])
-(OUT / "numbers_figS4.json").write_text(json.dumps(NUM, indent=1, ensure_ascii=False), encoding="utf-8")
-print(f"saved {OUT / 'figS4.png'} ({W} x {H:.2f} in); truncated: {NUM['truncated_intervals']}"); print(NUM["ten_most_precise"])
+# ---- a: 세 층위의 τ*
+X0, X1 = .44, W - .12
+aA = add_ax(fig, H, X0, HBOT + A_BELOW, X1 - X0, A_H)
+xs = np.arange(n); off = {"CAGE": -.26, "DNASE": 0, "H3K27ac": .26}
+for m_ in LAY:
+    aA.errorbar(xs + off[m_], LY.loc[B14, KEY[m_]], yerr=Z * LY.loc[B14, KEY[m_] + "_se"], fmt="o", ms=3.3, color=COL[m_], mec="white", mew=.45, ecolor=COL[m_], elinewidth=.85, capsize=0, zorder=3)
+aA.axhline(0, color=MUTED, lw=.6, zorder=1)
+for g, a0, a1 in groups[1:]: aA.axvline(a0 - .5, color=GRID, lw=.6, zorder=0)
+aA.set_xlim(-.6, n - .4); aA.set_xticks(xs); aA.set_xticklabels([ABB[bare(t)] for t in B14], fontsize=FSS, rotation=40, ha="right", rotation_mode="anchor")
+_lo = min((LY.loc[B14, KEY[m_]] - Z * LY.loc[B14, KEY[m_] + "_se"]).min() for m_ in LAY); _hi = max((LY.loc[B14, KEY[m_]] + Z * LY.loc[B14, KEY[m_] + "_se"]).max() for m_ in LAY)
+YLIM_A = (-2.3, 6.0); aA.set_ylim(*YLIM_A); aA.set_yticks([-2, 0, 2, 4, 6]); assert YLIM_A[0] < _lo and _hi < YLIM_A[1], (_lo, _hi)      # 모든 95% CI가 축 안
+tr = aA.get_xaxis_transform(); BY = -.43 / A_H                                                  # 묶음 괄호: 축 아래 0.43 in (기울인 눈금 글자 밑)
+for g, a0, a1 in groups:                                                                        # 이름은 괄호의 왼쪽 끝에 맞춘다
+    aA.plot([a0 - .42, a1 + .42], [BY, BY], color=MUTED, lw=.6, transform=tr, clip_on=False)
+    aA.text(a0 - .42, BY - .045 / A_H, LN[g], ha="left", va="top", fontsize=FSS, color=MUTED, transform=tr)
+aA.text(-.66, BY - .045 / A_H, "tissue\ngroup:", ha="right", va="top", fontsize=FSS, color=MUTED, transform=tr, linespacing=1.15)
+aA.set_ylabel(TAU + " (± 95% CI)", fontsize=FS, color=INK, labelpad=2, math_fontfamily="stixsans"); clean(aA); frame(aA); aA.tick_params(axis="x", length=0, pad=2)
+hs = [Line2D([], [], marker="o", ms=3.3, color=COL[m_], mec="white", mew=.45, ls="none") for m_ in LAY]
+aA.legend(hs, [SHORT[m_] for m_ in LAY], loc="lower right", bbox_to_anchor=(1, 1.02), ncol=3, frameon=False, fontsize=FSS, handlelength=.9, handletextpad=.3, columnspacing=1.2, borderaxespad=0, borderpad=0, labelcolor=INK)
+
+# ---- b, c: CAGE − DNase 대비 (줄 = 형질, a와 같은 순서로 위에서 아래)
+CX0, CW, CGAP = 1.40, 2.66, .34; DX0 = CX0 + CW + CGAP; assert DX0 + CW < W - .08; CY0 = C_BELOW
+PAN = {"b": dict(x0=CX0, sets=[("three units", LY.loc[B14], True, "Three units per layer"), ("matched", CTL["matched"], False, "Cell-type-matched")]),
+       "c": dict(x0=DX0, sets=[("distal", CTL["distal"], True, "> 1 kb from TSS"), ("proximal", CTL["proximal"], False, "≤ 1 kb from TSS")])}
+allv = [(float(df.c1[t] - Z * df.c1_se[t]), float(df.c1[t] + Z * df.c1_se[t])) for p in PAN.values() for _, df, _, _ in p["sets"] for t in B14]
+XLIM_C = (-4.0, 7.4); assert XLIM_C[0] < min(a for a, _ in allv) and max(b for _, b in allv) < XLIM_C[1]
+DY = .20                                           # 한 줄 안에서 두 표지의 세로 간격의 절반(줄 단위)
+FILLc = dict(marker="o", ms=3.9, mfc=INK, mec="white", mew=.5, ls="none"); OPENc = dict(marker="o", ms=3.1, mfc="white", mec=INK, mew=.8, ls="none")
+CAX = {}
+for name, p in PAN.items():
+    a = add_ax(fig, H, p["x0"], CY0, CW, n * ROWH); CAX[name] = a
+    for k, (g, a0, a1) in enumerate(groups):                                                   # 조직 묶음 하나 걸러 옅은 띠
+        if k % 2 == 0: a.add_patch(Rectangle((XLIM_C[0], a0 - .5), XLIM_C[1] - XLIM_C[0], a1 - a0 + 1, fc=BAND, ec="none", zorder=0))
+    a.axvline(0, color=MUTED, lw=.6, zorder=1)
+    for (key_, df, filled, lab), sgn in zip(p["sets"], (-1, 1)):
+        for i, t in enumerate(B14):
+            v, se = float(df.c1[t]), float(df.c1_se[t]); yy = i + sgn * DY
+            a.plot([v - Z * se, v + Z * se], [yy, yy], color=INK, lw=.85, zorder=2, solid_capstyle="butt"); a.plot([v], [yy], zorder=3, **(FILLc if filled else OPENc))
+    a.set_xlim(*XLIM_C); a.set_ylim(n - .5, -.5); a.set_xticks([-4, -2, 0, 2, 4, 6]); a.set_xticklabels(["−4", "−2", "0", "+2", "+4", "+6"]); a.set_yticks([])
+    clean(a); frame(a); a.spines["left"].set_visible(False)
+    a.set_xlabel("CAGE − DNase (" + TAU + ")", fontsize=FS, color=INK, labelpad=2, math_fontfamily="stixsans")
+    kx = p["x0"] + .04; ky = CY0 + n * ROWH + .12                                                # 풀이: 축 위 한 줄
+    for (key_, df, filled, lab) in p["sets"]:
+        ov.plot([kx + .03], [ky], clip_on=False, zorder=3, **(FILLc if filled else OPENc)); tx = ov.text(kx + .11, ky, lab, fontsize=FSS, color=INK, ha="left", va="center")
+        kx += .11 + tx.get_window_extent(RD).width / fig.dpi + .22
+for i, t in enumerate(B14): ov.text(CX0 - .08, CY0 + (n - i - .5) * ROWH, NAME[t], fontsize=FS, color=INK, ha="right", va="center")
+def marker_overlaps():
+    """한 줄의 두 표지가 서로 겹치는지(가운데 사이 거리 < 지름)."""
+    out = []
+    for name, p in PAN.items():
+        for i, t in enumerate(B14):
+            (x0_, y0_), (x1_, y1_) = [CAX[name].transData.transform((float(df.c1[t]), i + sg * DY)) for (_, df, _, _), sg in zip(p["sets"], (-1, 1))]
+            if math.hypot(x0_ - x1_, y0_ - y1_) * 72 / fig.dpi < FILLc["ms"] + .2: out.append((name, t))
+    return out
+fig.canvas.draw(); assert not marker_overlaps(), marker_overlaps()
+letter(ov, .02, H - .05, "a"); letter(ov, .02, HBOT - .03, "b"); letter(ov, DX0 - .22, HBOT - .03, "c")
+check_save(fig, "figS4")
+
+# ------------------------------------------------------------------ 그림에 그린 값
+NUM = {"sources": {"a": "e22_benchmark14/results/w04_layers.csv (three layers fitted jointly in the expected tissue group; at most three units per layer, 20 resamples averaged)",
+                   "b_c": "e22_benchmark14/results/w04_controls.csv (model = matched | distal | proximal); filled circles of b = w04_layers.csv (same fits as a)"},
+       "order": [NAME[t] for t in B14], "bands": [dict(tissue_group=LN[g], traits=[NAME[t] for t in B14[a0:a1 + 1]], shaded=(k % 2 == 0)) for k, (g, a0, a1) in enumerate(groups)],
+       "a": {NAME[t]: {m_: dict(tau=float(LY.loc[t, KEY[m_]]), se=float(LY.loc[t, KEY[m_] + "_se"])) for m_ in LAY} | {"tissue_group": LN[LY.group[t]], "largest_tau_layer": LY.top[t]} for t in B14},
+       "b": {NAME[t]: {"three_units": dict(c1=float(LY.c1[t]), se=float(LY.c1_se[t])), "cell_type_matched": dict(c1=float(CTL["matched"].c1[t]), se=float(CTL["matched"].c1_se[t]))} for t in B14},
+       "c": {NAME[t]: {"distal_gt_1kb_from_TSS": dict(c1=float(CTL["distal"].c1[t]), se=float(CTL["distal"].c1_se[t])), "proximal_le_1kb_from_TSS": dict(c1=float(CTL["proximal"].c1[t]), se=float(CTL["proximal"].c1_se[t]))} for t in B14},
+       "b_c_xlim": list(XLIM_C), "b_c_same_sign_as_three_units_of_14": SAME, "figure_size_in": [W, H]}
+save_numbers("figS4", NUM)
+print(f"saved {OUT / 'figS4.png'} ({W} x {H:.2f} in)")
